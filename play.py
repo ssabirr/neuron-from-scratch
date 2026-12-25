@@ -3,7 +3,7 @@
     help     list commands
     decay    passive membrane solved with Euler and RK4: error at 20 ms, plot vs exact
     blowup   Euler with step sizes past its stability limit (h/tau > 2)
-    lif      leaky integrate-and-fire spike train       (not built yet)
+    lif      leaky integrate-and-fire voltage traces and firing rates
     spike    one Hodgkin-Huxley action potential        (not built yet)
 """
 import math, sys
@@ -48,9 +48,27 @@ def cmd_blowup():
     print("Euler is stable on this problem only when h/tau < 2.")
 
 
+def cmd_lif():
+    # LIF voltage at three currents (below, just above and well above rheobase = 1.5 nA),
+    # plus simulated spike counts in 1 s next to the closed-form rate.
+    import matplotlib.pyplot as plt
+    from solvers import euler_step
+    import lif
+    for I, col in [(1.4, "#888888"), (2.0, "#f47230"), (3.0, "#257de0")]:
+        ts, Vs, spikes = lif.simulate_lif(euler_step, I, 100.0, 0.01)
+        plt.plot(ts, Vs, color=col, lw=1, label=f"I = {I} nA")
+        plt.vlines(spikes, lif.V_TH, 20, color=col, lw=1)
+    plt.xlabel("t (ms)"); plt.ylabel("V (mV)"); plt.legend(); plt.title("LIF neuron")
+    plt.savefig("lif.png", dpi=150)
+    print("plot saved to lif.png (spikes drawn as vertical lines)")
+    for I in [1.0, 1.6, 2.0, 3.0]:
+        _, _, spikes = lif.simulate_lif(euler_step, I, 1000.0, 0.01)
+        print(f"I = {I} nA: {len(spikes):3d} spikes in 1 s   formula {lif.lif_rate(I):6.1f} Hz")
+
+
 # Command name -> demo function.
 COMMANDS = {"decay": cmd_decay, "blowup": cmd_blowup,
-            "lif": lambda: locked(2), "spike": lambda: locked(5)}
+            "lif": cmd_lif, "spike": lambda: locked(5)}
 
 if __name__ == "__main__":
     c = sys.argv[1] if len(sys.argv) > 1 else "help"

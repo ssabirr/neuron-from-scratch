@@ -18,7 +18,12 @@ Before writing any code, I researched the topic (membrane biophysics, the Hodgki
 
 The state is a NumPy array, so the same code handles a one-variable model (membrane voltage) and the four-variable Hodgkin-Huxley model (V, m, h, n).
 
-**Next:** a leaky integrate-and-fire neuron, then the full Hodgkin-Huxley model, then the threshold and bifurcation analysis.
+**Done: Part 2, leaky integrate-and-fire neuron** (`lif.py`)
+
+- `lif_rate`: the exact firing rate for a constant input current, from the closed-form formula.
+- `simulate_lif`: steps the neuron through time with either solver and applies the threshold, reset and refractory rules.
+
+**Next:** the full Hodgkin-Huxley model, then the threshold and bifurcation analysis.
 
 ## How I know the solvers work
 
@@ -36,15 +41,29 @@ When h halves, Euler's error halves and RK4's drops by about 16. Fitting the slo
 
 I also checked Euler's stability limit. On this equation each Euler step multiplies the distance from rest by (1 - h/tau), so with h/tau above 2 the solution oscillates and blows up instead of decaying. `python play.py blowup` shows all three regimes.
 
+## How I know the LIF neuron works
+
+For a constant current, the firing rate has an exact formula, so I compare it with the number of spikes in a 1 second simulation (Euler, h = 0.01 ms).
+
+| current (nA) | formula (Hz) | simulated spikes in 1 s |
+|---|---|---|
+| 1.0 | 0.0 | 0 |
+| 1.6 | 33.6 | 33 |
+| 2.0 | 63.0 | 63 |
+| 3.0 | 112.0 | 112 |
+
+With these parameters the neuron only fires above 1.5 nA. A spike count is a whole number, so it can sit just below the formula value.
+
 ## Run it
 
 Requires Python 3 with NumPy and Matplotlib.
 
 ```
 pip install numpy matplotlib
-python tests.py          # solver tests
+python tests.py          # solver and LIF tests
 python play.py decay     # Euler vs RK4 vs exact, saves decay.png
 python play.py blowup    # Euler past its stability limit
+python play.py lif       # LIF voltage and firing rates, saves lif.png
 ```
 
 ## Files
@@ -52,5 +71,6 @@ python play.py blowup    # Euler past its stability limit
 | File | What it is |
 |---|---|
 | `solvers.py` | My Euler, RK4 and fixed-step integrator |
-| `tests.py` | Tests: single steps against hand-computed values, errors against reference values, measured convergence order |
+| `lif.py` | Leaky integrate-and-fire neuron: exact firing rate and time-stepping simulation |
+| `tests.py` | Tests: single steps against hand-computed values, errors against reference values, measured convergence order, LIF firing rates and spike counts |
 | `play.py` | Small demos that plot and print solver behavior |

@@ -98,8 +98,53 @@ check("1b  one RK4 step", test_one_rk4_step)
 check("1c  error vs reference values", test_reference_errors)
 check("1d  orders 1 and 4", test_orders)
 
-# ---------- later parts (neuron models), not built yet ----------
-for name in ["2   LIF neuron", "3   HH rates (alpha_m(-40) = 1)", "4   HH resting state",
+# ---------- Part 2: leaky integrate-and-fire neuron ----------
+import lif
+
+# Reference values for a constant current I (nA): firing rate from the formula (Hz)
+# and spike count in 1 s simulated with Euler, h = 0.01 ms.
+REF_LIF = {1.0: (0.0, 0), 1.6: (33.6, 33), 2.0: (63.0, 63), 3.0: (112.0, 112)}
+
+
+def test_lif_rate():
+    # The formula must give 0 Hz at or below rheobase (1.5 nA) and match the reference above it.
+    got = {I: lif.lif_rate(I) for I in list(REF_LIF) + [1.5, 2.5, 4.0]}
+    assert got[1.5] == 0.0, f"at rheobase (1.5 nA) the rate should be 0, got {got[1.5]}"
+    for I, want in list({I: v[0] for I, v in REF_LIF.items()}.items()) + [(2.5, 89.6), (4.0, 149.3)]:
+        assert abs(got[I] - want) < 0.1, f"rate at {I} nA is {got[I]:.2f} Hz, expected {want}"
+    return "  ".join(f"{I} nA: {got[I]:.1f} Hz" for I in sorted(got))
+
+
+def test_lif_shapes():
+    # Output shapes, and the voltage must stay between reset and threshold (the spike is not modelled).
+    T, h = 50.0, 0.1
+    n = round(T / h)
+    ts, Vs, spikes = lif.simulate_lif(euler_step, 2.0, T, h)
+    assert np.shape(ts) == (n + 1,), f"ts should have shape {(n + 1,)}, got {np.shape(ts)}"
+    assert np.shape(Vs) == (n + 1,), f"Vs should have shape {(n + 1,)}, got {np.shape(Vs)}"
+    assert Vs[0] == lif.V_RESET, f"V should start at V_RESET = {lif.V_RESET}, got {Vs[0]}"
+    assert np.all(Vs <= lif.V_TH + 1e-9), f"V went above threshold: max {np.max(Vs):.3f} mV"
+    assert np.all(Vs >= lif.V_RESET - 1e-9), f"V went below reset: min {np.min(Vs):.3f} mV"
+    assert len(spikes) > 0 and all(0 < s <= T for s in spikes), f"bad spike times: {spikes[:5]}"
+    return f"{len(spikes)} spikes in {T} ms at 2.0 nA; V stays in [{lif.V_RESET}, {lif.V_TH}]"
+
+
+def test_lif_counts():
+    # Spike counts in 1 s with Euler at h = 0.01 ms must be within 1 of the reference.
+    lines = []
+    for I, (rate, want) in REF_LIF.items():
+        _, _, spikes = lif.simulate_lif(euler_step, I, 1000.0, 0.01)
+        lines.append(f"{I} nA: {len(spikes)} spikes (expected {want})")
+        assert abs(len(spikes) - want) <= 1, f"{I} nA: {len(spikes)} spikes in 1 s, expected {want}"
+    return "\n".join(lines)
+
+
+check("2a  LIF rate formula", test_lif_rate)
+check("2b  LIF voltage trace and spikes", test_lif_shapes)
+check("2c  LIF spike counts in 1 s", test_lif_counts)
+
+# ---------- later parts (Hodgkin-Huxley), not built yet ----------
+for name in ["3   HH rates (alpha_m(-40) = 1)", "4   HH resting state",
              "5   HH action potential"]:
     results.append((SKIP, name, "not built yet"))
 
